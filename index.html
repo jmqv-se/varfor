@@ -21,11 +21,29 @@
  --dim:light-dark(#3c3c4399,#ebebf599);--sep:light-dark(#3c3c434a,#54545899);--fill:light-dark(#7676801f,#7676803d);
  --blue:light-dark(#007aff,#0a84ff);--indigo:light-dark(#5856d6,#5e5ce6);--orange:light-dark(#ff9500,#ff9f0a)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,"Helvetica Neue",Arial,sans-serif}
+input,button,select,textarea,i,em{font-family:inherit}
 body{margin:0;background:var(--bg);color:var(--ink);min-height:100dvh;
  font:17px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,"Helvetica Neue",sans-serif;letter-spacing:-.01em}
-.inner{max-width:680px;margin:0 auto;padding:calc(8px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left))}
-h1{margin:8px 4px 12px;font-size:34px;line-height:1.2;font-weight:700;letter-spacing:.01em}
+.inner{max-width:680px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column;padding:calc(8px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left))}
+.top{transition:margin .35s cubic-bezier(.2,.8,.2,1)}
+.home .top{margin:auto 0;padding-bottom:12vh}
+.home h1{text-align:center}
+.info{position:fixed;z-index:5;top:calc(8px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));width:44px;height:44px;border-radius:22px;display:grid;place-items:center;color:var(--blue);background:light-dark(#f2f2f7cc,#1c1c1ecc);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
+.info svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+.info svg circle.dot{fill:currentColor;stroke:none}
+dialog{border:0;padding:0;margin:auto auto 0;width:100%;max-width:680px;max-height:92dvh;border-radius:14px 14px 0 0;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:#0006}
+dialog[open]{animation:up .3s cubic-bezier(.2,.8,.2,1)}
+@keyframes up{from{transform:translateY(100%)}}
+.sheet{padding:0 16px calc(24px + env(safe-area-inset-bottom))}
+.sheet .bar{display:flex;align-items:center;justify-content:space-between;min-height:56px;position:sticky;top:0;background:var(--bg);z-index:1}
+.sheet .bar b{font-size:17px;font-weight:600}
+.sheet .bar button{min-height:44px;padding:0 4px;font-weight:600}
+.sheet h2:first-of-type{margin-top:4px}
+.sheet .foot{margin:8px 4px 0;font-size:15px;line-height:1.4}
+.sheet .foot+.foot{margin-top:10px}
+h1{margin:52px 4px 16px;font-size:34px;line-height:1.2;font-weight:700;letter-spacing:.01em}
 form{display:flex;gap:8px;align-items:center}
 .search{flex:1;display:flex;align-items:center;gap:6px;height:44px;padding:0 10px;border-radius:12px;background:var(--fill)}
 .search svg{flex:none;width:18px;height:18px;stroke:var(--dim);fill:none;stroke-width:2.4;stroke-linecap:round}
@@ -81,23 +99,34 @@ h2{margin:24px 20px 7px;font-size:13px;font-weight:400;text-transform:uppercase;
 </style>
 </head>
 <body>
+<button class="info" id="infoBtn" type="button" aria-label="Om appen och exempel"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 11v6"/><circle class="dot" cx="12" cy="7.6" r="1.3"/></svg></button>
 <div class="inner">
- <h1>Varför heter det…</h1>
- <form id="f" role="search" autocomplete="off">
-  <label class="search">
-   <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>
-   <input id="q" type="search" enterkeyhint="search" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Skriv ett ord" aria-label="Ord">
-   <button type="button" class="clear" id="clear" aria-label="Rensa" hidden><span>✕</span></button>
-  </label>
-  <button class="go" type="submit">Sök</button>
- </form>
- <div class="seg" role="group" aria-label="Språk">
-  <button type="button" data-l="English" aria-pressed="true">Engelska</button>
-  <button type="button" data-l="Swedish" aria-pressed="false">Svenska</button>
+ <div class="top">
+  <h1>Varför heter det…</h1>
+  <form id="f" role="search" autocomplete="off">
+   <label class="search">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>
+    <input id="q" type="search" enterkeyhint="search" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Skriv ett ord" aria-label="Ord">
+    <button type="button" class="clear" id="clear" aria-label="Rensa" hidden><span>✕</span></button>
+   </label>
+   <button class="go" type="submit">Sök</button>
+  </form>
+  <div class="seg" role="group" aria-label="Språk">
+   <button type="button" data-l="English" aria-pressed="true">Engelska</button>
+   <button type="button" data-l="Swedish" aria-pressed="false">Svenska</button>
+  </div>
  </div>
  <div id="out"></div>
- <p class="foot">Svenska ord förklaras med <a href="https://svenska.se" target="_blank" rel="noopener">Svensk ordbok</a> från Svenska Akademien. Engelska ord förklaras med <a href="https://en.wiktionary.org" target="_blank" rel="noopener">Wiktionary</a> (CC BY-SA), på engelska. Ord du sökt på sparas så att de går att läsa utan nätet.</p>
 </div>
+<dialog id="sheet" aria-labelledby="sheetTitle">
+ <div class="sheet">
+  <div class="bar"><span></span><b id="sheetTitle">Varför heter det…</b><button type="button" id="done">Klar</button></div>
+  <div id="sheetBody"></div>
+  <h2>Om appen</h2>
+  <p class="foot">Skriv ett ord och få veta varifrån det kommer. Överst visas en tidslinje från ordets äldsta kända form till dagens ord, och under den en kort förklaring.</p>
+  <p class="foot">Svenska ord förklaras med <a href="https://svenska.se" target="_blank" rel="noopener">Svensk ordbok</a> från Svenska Akademien. Engelska ord förklaras med <a href="https://en.wiktionary.org" target="_blank" rel="noopener">Wiktionary</a> (CC BY-SA), på engelska. Ord du sökt på sparas så att de går att läsa utan nätet.</p>
+ </div>
+</dialog>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -390,20 +419,32 @@ const POS = {Noun: 'substantiv', Verb: 'verb', Adjective: 'adjektiv', Adverb: 'a
 const posSv = p => POS[p] || p;
 
 function showHome() {
-  const ex = lang === 'English' ? ['salary', 'nice', 'window', 'quarantine', 'Wednesday', 'goodbye'] : ['fönster', 'tisdag', 'kanin', 'potatis', 'fika', 'lördag'];
-  let h = '';
-  if (recent.length) {
-    h += '<h2>Senaste</h2><div class="card">' + recent.slice(0, 8).map(r => `<button class="row" data-w="${esc(r.w)}" data-rl="${r.l}"><span class="k">${esc(r.w)}</span><span class="v">${SV[r.l]}</span><span class="chev">›</span></button>`).join('') + '</div>';
-  }
-  h += `<h2>Prova</h2><div class="card">` + ex.map(w => `<button class="row" data-w="${esc(w)}" data-rl="${lang}"><span class="k">${esc(w)}</span><span class="chev">›</span></button>`).join('') + '</div>';
-  $('out').innerHTML = h;
+  document.body.classList.add('home');
+  $('out').innerHTML = '';
 }
+function fillSheet() {
+  const exEn = ['salary', 'nice', 'window', 'quarantine', 'Wednesday', 'goodbye'], exSv = ['fönster', 'tisdag', 'kanin', 'potatis', 'fika', 'lördag'];
+  const row = (w, l, v) => `<button class="row" data-w="${esc(w)}" data-rl="${l}"><span class="k">${esc(w)}</span>${v ? `<span class="v">${v}</span>` : ''}<span class="chev">›</span></button>`;
+  let h = '';
+  if (recent.length) h += '<h2>Senaste</h2><div class="card">' + recent.slice(0, 6).map(r => row(r.w, r.l, SV[r.l])).join('') + '</div>';
+  h += '<h2>Prova på engelska</h2><div class="card">' + exEn.map(w => row(w, 'English')).join('') + '</div>';
+  h += '<h2>Prova på svenska</h2><div class="card">' + exSv.map(w => row(w, 'Swedish')).join('') + '</div>';
+  $('sheetBody').innerHTML = h;
+}
+$('infoBtn').addEventListener('click', () => { fillSheet(); $('sheet').showModal(); $('sheet').scrollTop = 0; });
+$('done').addEventListener('click', () => $('sheet').close());
+$('sheet').addEventListener('click', e => {
+  if (e.target === $('sheet')) { $('sheet').close(); return; }
+  const b = e.target.closest('[data-w]');
+  if (b) { $('sheet').close(); setLang(b.dataset.rl); search(b.dataset.w); scrollTo(0, 0); }
+});
 
 let seq = 0;
 async function search(word, push = true) {
   word = word.trim().replace(/\s+/g, ' ');
   if (!word) { showHome(); return; }
   $('q').value = word; $('clear').hidden = false; $('q').blur();
+  document.body.classList.remove('home');
   if (push) history.pushState({w: word, l: lang}, '', '#' + (lang === 'Swedish' ? 'sv/' : '') + encodeURIComponent(word));
   const my = ++seq;
   const key = lang + ':' + word.toLowerCase();
