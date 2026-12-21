@@ -57,7 +57,7 @@ button{font:inherit;color:var(--blue);background:none;border:0;cursor:pointer;to
 button:active{opacity:.5}
 button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px;border-radius:12px}
 .go{height:44px;padding:0 6px;font-size:17px}
-.seg{display:flex;padding:2px;margin:12px 0 0;border-radius:9px;background:var(--fill)}
+.seg{display:flex;padding:2px;margin:12px auto 0;max-width:180px;border-radius:9px;background:var(--fill)}
 .seg button{flex:1;min-height:32px;border-radius:7px;color:var(--ink);font-size:15px;font-weight:500}
 .seg button[aria-pressed=true]{background:light-dark(#fff,#636366);box-shadow:0 3px 8px #0000001f,0 3px 1px #0000000a;font-weight:600}
 h2{margin:24px 20px 7px;font-size:13px;font-weight:400;text-transform:uppercase;letter-spacing:.02em;color:var(--dim)}
@@ -112,8 +112,8 @@ h2{margin:24px 20px 7px;font-size:13px;font-weight:400;text-transform:uppercase;
    <button class="go" type="submit">Sök</button>
   </form>
   <div class="seg" role="group" aria-label="Språk">
-   <button type="button" data-l="English" aria-pressed="true">Engelska</button>
-   <button type="button" data-l="Swedish" aria-pressed="false">Svenska</button>
+   <button type="button" data-l="Swedish" aria-pressed="true" aria-label="Svenska">SV</button>
+   <button type="button" data-l="English" aria-pressed="false" aria-label="Engelska">EN</button>
   </div>
  </div>
  <div id="out"></div>
@@ -125,6 +125,7 @@ h2{margin:24px 20px 7px;font-size:13px;font-weight:400;text-transform:uppercase;
   <h2>Om appen</h2>
   <p class="foot">Skriv ett ord och få veta varifrån det kommer. Överst visas en tidslinje från ordets äldsta kända form till dagens ord, och under den en kort förklaring.</p>
   <p class="foot">Svenska ord förklaras med <a href="https://svenska.se" target="_blank" rel="noopener">Svensk ordbok</a> från Svenska Akademien. Engelska ord förklaras med <a href="https://en.wiktionary.org" target="_blank" rel="noopener">Wiktionary</a> (CC BY-SA), på engelska. Ord du sökt på sparas så att de går att läsa utan nätet.</p>
+  <p class="foot">Uttryck går också att söka på. Engelska idiom, som <i>kick the bucket</i>, har ofta en förklaring till varifrån de kommer. För svenska uttryck visar Svensk ordbok bara vad de betyder.</p>
  </div>
 </dialog>
 <script>
@@ -154,12 +155,12 @@ const sv = l => LANGS[l] || LANGS[l.replace(/^(Medieval|Late|Early|Old|Middle) /
 const SV = {English: 'engelska', Swedish: 'svenska'};
 const SVT = {English: 'engelskt', Swedish: 'svenskt'};
 
-let lang = store.get('varfor-lang', 'English');
+let lang = store.get('varfor-lang2', 'Swedish');
 let recent = store.get('varfor-recent', []);
 const cache = store.get('varfor-cache', {});
 
 function setLang(l) {
-  lang = l; store.set('varfor-lang', l);
+  lang = l; store.set('varfor-lang2', l);
   document.querySelectorAll('[data-l]').forEach(b => b.setAttribute('aria-pressed', b.dataset.l === l));
 }
 setLang(lang);
@@ -189,24 +190,25 @@ function parse(html, want) {
   root.querySelectorAll('sup.reference, .mw-editsection, style, script, .NavFrame, .maintenance-box, .request-box, .checksense, table, .mw-empty-elt, .etymtree, figure, .thumb, link').forEach(n => n.remove());
   const kids = [...root.children];
   const langs = [];
-  let inLang = null, cur = null;
+  let inLang = null, cur = null, formOf = null;
   for (const el of kids) {
     const h = headInfo(el);
     if (h && h.level === 2) { inLang = h.text; langs.push(h.text); cur = null; continue; }
     if (inLang !== want) continue;
+    if (!formOf && el.tagName === 'OL') { const a = el.querySelector('.form-of-definition-link a[title], .form-of-definition a[title]:not([href*="Appendix:"])'); if (a) formOf = a.getAttribute('title'); }
     if (h) {
       if (/^Etymology/.test(h.text)) { cur = {n: h.text, parts: [], sense: null, pos: null, open: true}; ety.push(cur); }
       else if (cur) { cur.open = false; if (!cur.pos && !/^(Pronunciation|Alternative forms|References|Further reading|Anagrams|See also|Usage notes|Etymology)/.test(h.text)) cur.pos = h.text; }
       continue;
     }
     if (!cur) continue;
-    if (cur.open && /^(P|UL|DL)$/.test(el.tagName) && el.textContent.trim()) cur.parts.push(el);
+    if (cur.open && /^(P|UL|DL|BLOCKQUOTE)$/.test(el.tagName) && el.textContent.trim()) cur.parts.push(el);
     if (cur.pos && !cur.sense && el.tagName === 'OL') {
       const li = el.querySelector('li');
       if (li) { const c = li.cloneNode(true); c.querySelectorAll('ul,dl,ol,.HQToggle').forEach(n => n.remove()); cur.sense = c.textContent.trim().replace(/\s+/g, ' '); }
     }
   }
-  return {langs, ety: ety.filter(e => e.parts.length)};
+  return {langs, formOf, ety: ety.filter(e => e.parts.length)};
 }
 let ety = [];
 
@@ -264,7 +266,7 @@ function fromWikt(title, html, want) {
   ety = [];
   const r = parse(html, want);
   return {
-    src: 'wikt', title, lang: want, langs: r.langs,
+    src: 'wikt', title, lang: want, langs: r.langs, formOf: r.formOf,
     url: 'https://en.wiktionary.org/wiki/' + encodeURIComponent(title.replace(/ /g, '_')) + '#' + want,
     items: r.ety.map(e => ({pos: e.pos ? posSv(e.pos) : '', sense: e.sense, chain: merge(chainOf(e.parts[0]).map(c => ({lg: sv(c.lang), w: c.w, gl: c.gl}))), html: e.parts.map(cleanHTML).join('')}))
   };
@@ -323,7 +325,7 @@ async function soLookup(word) {
     const e = hits.find(e => forms(e).includes(lw));
     if (e) ents = hits.filter(x => x.ortografi === e.ortografi);
   }
-  if (!ents.length) return null;
+  if (!ents.length) return word.includes(' ') ? soIdiom(hits, word) : null;
   const items = [];
   for (const e of ents) {
     const bs = e.huvudbetydelser || [];
@@ -344,6 +346,25 @@ async function soLookup(word) {
   return {src: 'so', title: ents[0].ortografi, lang: 'Swedish', items, url: 'https://svenska.se/so?q=' + encodeURIComponent(ents[0].ortografi)};
 }
 
+async function soIdiom(hits, word, depth = 0) {
+  const norm = t => t.toLowerCase().replace(/\([^)]*\)/g, ' ').replace(/[^a-zåäöéü ]/g, ' ').replace(/\s+/g, ' ').trim();
+  const q = norm(word).split(' ');
+  let ref = null;
+  for (const e of hits) for (const b of e.huvudbetydelser || []) for (const i of b.idiom || []) {
+    const tw = norm(i.idiom || '').split(' ');
+    if (!q.every(w => tw.includes(w))) continue;
+    const m = (i.idiombetydelser || [])[0];
+    if (!m || !m.definition) { if (!ref && i.hänvisning) ref = strip(i.hänvisning).replace(/\s*\d+$/, ''); continue; }
+    return {src: 'so', title: i.idiom, lang: 'Swedish', idiom: true, url: 'https://svenska.se/so?q=' + encodeURIComponent(word),
+      items: [{pos: 'uttryck', sense: '', chain: [], html: `<p><b>Betyder:</b> ${esc(strip(m.definition))}.</p>${m.exempel ? `<p><i>${esc(strip(m.exempel))}</i></p>` : ''}<p class="since">Svensk ordbok förklarar vad uttrycket betyder, men inte varifrån det kommer.</p>`}]};
+  }
+  if (ref && depth === 0) {
+    const r = await fetch('https://svenska.se/api/search/so?q=' + encodeURIComponent(ref));
+    if (r.ok) { const j = await r.json(); return soIdiom(((j.hits || {}).hits || []).map(h => h._source).filter(e => (e.ortografi || '').toLowerCase() === ref.toLowerCase()), word, 1); }
+  }
+  return null;
+}
+
 const variants = w => [...new Set([w, w.toLowerCase(), w[0].toUpperCase() + w.slice(1).toLowerCase()])];
 
 async function wiktLookup(word, want) {
@@ -354,6 +375,10 @@ async function wiktLookup(word, want) {
     if (!pg) continue;
     const r = fromWikt(pg.title, pg.html, want);
     if (r.items.length) return {res: r};
+    if (r.formOf && r.formOf !== pg.title) {
+      const pg2 = await getPage(r.formOf);
+      if (pg2) { const r2 = fromWikt(pg2.title, pg2.html, want); if (r2.items.length) { r2.via = pg.title; return {res: r2}; } }
+    }
     if (!other) { const o = fromWikt(pg.title, pg.html, alt); if (o.items.length) other = o; }
     if (!bare && r.langs.length) bare = r;
   }
@@ -363,14 +388,14 @@ async function wiktLookup(word, want) {
 async function lookup(word) {
   const so = () => soLookup(word).catch(() => null);
   if (lang === 'Swedish') {
-    const a = await so(); if (a) return a;
+    const a = await so(); if (a && !a.idiom) return a;
     const w = await wiktLookup(word, 'Swedish');
-    return w.res || w.other || w.bare || null;
+    return w.res || a || w.other || w.bare || null;
   }
   const w = await wiktLookup(word, 'English');
   if (w.res) return w.res;
-  const a = await so(); if (a) return a;
-  return w.other || w.bare || null;
+  const a = await so(); if (a && !a.idiom) return a;
+  return w.other || a || w.bare || null;
 }
 
 function trimCache() {
@@ -393,6 +418,7 @@ function render(res, word) {
   }
   const srcName = res.src === 'so' ? 'Svensk ordbok' : 'Wiktionary';
   let h = '';
+  if (res.via) h += `<p class="note">${esc(res.via)} är en form av ${esc(res.title)}.</p>`;
   if (res.lang !== lang) h += `<p class="note">Hittade inget ${SVT[lang]} ord, så här är det ${SV[res.lang]} ordet.</p>`;
   if (!res.items.length) {
     const ls = (res.langs || []).map(sv).slice(0, 6).join(', ');
@@ -400,7 +426,7 @@ function render(res, word) {
     out.innerHTML = h; return;
   }
   const n = res.items.length;
-  h += `<h2>Ursprung · ${SV[res.lang]}</h2>`;
+  h += `<h2>${res.idiom ? "Uttryck" : "Ursprung"} · ${SV[res.lang]}</h2>`;
   res.items.forEach((e, i) => {
     h += '<div class="card">';
     if (i === 0) h += `<div class="head"><div class="word">${esc(res.title)}</div>${n > 1 ? `<div class="meta">${n} olika ursprung</div>` : ''}</div>`;
@@ -423,12 +449,12 @@ function showHome() {
   $('out').innerHTML = '';
 }
 function fillSheet() {
-  const exEn = ['salary', 'nice', 'window', 'quarantine', 'Wednesday', 'goodbye'], exSv = ['fönster', 'tisdag', 'kanin', 'potatis', 'fika', 'lördag'];
+  const exEn = ['salary', 'nice', 'window', 'Wednesday', 'goodbye', 'kick the bucket'], exSv = ['fönster', 'tisdag', 'kanin', 'potatis', 'fika', 'gå som katten kring het gröt'];
   const row = (w, l, v) => `<button class="row" data-w="${esc(w)}" data-rl="${l}"><span class="k">${esc(w)}</span>${v ? `<span class="v">${v}</span>` : ''}<span class="chev">›</span></button>`;
   let h = '';
   if (recent.length) h += '<h2>Senaste</h2><div class="card">' + recent.slice(0, 6).map(r => row(r.w, r.l, SV[r.l])).join('') + '</div>';
-  h += '<h2>Prova på engelska</h2><div class="card">' + exEn.map(w => row(w, 'English')).join('') + '</div>';
   h += '<h2>Prova på svenska</h2><div class="card">' + exSv.map(w => row(w, 'Swedish')).join('') + '</div>';
+  h += '<h2>Prova på engelska</h2><div class="card">' + exEn.map(w => row(w, 'English')).join('') + '</div>';
   $('sheetBody').innerHTML = h;
 }
 $('infoBtn').addEventListener('click', () => { fillSheet(); $('sheet').showModal(); $('sheet').scrollTop = 0; });
@@ -445,7 +471,7 @@ async function search(word, push = true) {
   if (!word) { showHome(); return; }
   $('q').value = word; $('clear').hidden = false; $('q').blur();
   document.body.classList.remove('home');
-  if (push) history.pushState({w: word, l: lang}, '', '#' + (lang === 'Swedish' ? 'sv/' : '') + encodeURIComponent(word));
+  if (push) history.pushState({w: word, l: lang}, '', '#' + (lang === 'English' ? 'en/' : '') + encodeURIComponent(word));
   const my = ++seq;
   const key = lang + ':' + word.toLowerCase();
   if (cache[key]) { render(cache[key], word); remember(word, lang); return; }
@@ -471,8 +497,8 @@ $('out').addEventListener('click', e => {
   if (b) { setLang(b.dataset.rl); search(b.dataset.w); scrollTo(0, 0); }
 });
 function fromHash() {
-  const m = location.hash.match(/^#(sv\/)?(.+)$/);
-  if (m) { setLang(m[1] ? 'Swedish' : 'English'); search(decodeURIComponent(m[2]), false); }
+  const m = location.hash.match(/^#(sv\/|en\/)?(.+)$/);
+  if (m) { setLang(m[1] === 'en/' ? 'English' : 'Swedish'); search(decodeURIComponent(m[2]), false); }
   else { $('q').value = ''; $('clear').hidden = true; showHome(); }
 }
 addEventListener('popstate', fromHash);
